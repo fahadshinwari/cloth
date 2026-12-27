@@ -11,7 +11,8 @@ import {
 import { getSupplierById, listSuppliers } from "@/lib/services/supplier.service";
 import { listBuyers } from "@/lib/services/buyer.service";
 import { formatDate, formatMinorAmount } from "@/lib/i18n/format";
-import { formatQuantity, fromMillimetersForUnit, pricePerYardMinor } from "@/lib/measure";
+import { formatQuantity, fromMillimetersForUnit, pricePerUnitMinor, quantityValueMinor } from "@/lib/measure";
+
 import { getTranslator } from "@/lib/i18n/dictionaries";
 import { getRequestLocale } from "@/lib/i18n/request";
 import { updateClothAction } from "@/app/actions/inventory.actions";
@@ -53,7 +54,7 @@ export default async function ClothDetailPage({
 
   const stock = await getStockByCloth(tenantId);
   const stockMm = stock.get(id) ?? 0;
-  const valueMinor = Math.round((stockMm / 1000) * cloth.pricePerMeterMinor);
+  const valueMinor = quantityValueMinor(stockMm, cloth.unit, pricePerUnitMinor(cloth.pricePerMeterMinor, cloth.unit));
 
   // Resolve the optional preferred supplier for display.
   const preferredSupplier = cloth.supplierId
@@ -93,9 +94,10 @@ export default async function ClothDetailPage({
               {t("inventory.fields.pricePerMeter")}
             </div>
             <div className="mt-1 text-lg font-semibold" dir="ltr">
-              {cloth.unit === "meter"
-                ? `${formatMinorAmount(cloth.pricePerMeterMinor, cloth.currency)} / ${t("units.m")}`
-                : `${formatMinorAmount(pricePerYardMinor(cloth.pricePerMeterMinor), cloth.currency)} / ${t("units.yd")}`}
+              {`${formatMinorAmount(
+                pricePerUnitMinor(cloth.pricePerMeterMinor, cloth.unit),
+                cloth.currency,
+              )} / ${t(cloth.unit === "meter" ? "units.m" : "units.yd")}`}
             </div>
           </div>
           <div>
@@ -195,9 +197,10 @@ export default async function ClothDetailPage({
                         )}
                       </td>
                       <td className="px-4 py-3" dir="ltr">
-                        {movement.unit === "yard"
-                          ? formatMinorAmount(pricePerYardMinor(movement.pricePerMeterMinor), movement.currency)
-                          : formatMinorAmount(movement.pricePerMeterMinor, movement.currency)}
+                        {formatMinorAmount(
+                          pricePerUnitMinor(movement.pricePerMeterMinor, movement.unit),
+                          movement.currency,
+                        )}
                       </td>
                       <td className="px-4 py-3 font-medium" dir="ltr">
                         {formatMinorAmount(movement.totalValueMinor, movement.currency)}
@@ -225,11 +228,7 @@ export default async function ClothDetailPage({
             unit: cloth.unit,
             category: cloth.category,
             description: cloth.description,
-            pricePerMeter: String(
-              (cloth.unit === "meter"
-                ? cloth.pricePerMeterMinor
-                : pricePerYardMinor(cloth.pricePerMeterMinor)) / 100,
-            ),
+            pricePerMeter: String(pricePerUnitMinor(cloth.pricePerMeterMinor, cloth.unit) / 100),
             currency: cloth.currency,
             supplierId: cloth.supplierId ? String(cloth.supplierId) : "",
             lowStockThresholdMeters:

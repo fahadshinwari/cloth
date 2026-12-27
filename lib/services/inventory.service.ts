@@ -14,7 +14,7 @@ import {
 } from "../models";
 import { connectToDatabase } from "../mongodb";
 import { toMinorUnits } from "../money";
-import { MM_PER_METER, MM_PER_YARD, YARD_IN_METERS, mmPerUnit } from "../measure";
+import { MM_PER_YARD, YARD_IN_METERS, mmPerUnit, pricePerUnitMinor, quantityValueMinor } from "../measure";
 import {
   CLOTH_UNIT,
   INVENTORY_DIRECTION,
@@ -373,8 +373,9 @@ export async function recordInventoryTransaction(
   const pricePerMeterMinor =
     unit === CLOTH_UNIT.YARD ? Math.round(pricePerUnitMinor / 0.9144) : pricePerUnitMinor;
 
-  // Total value = meters × price per meter, in exact integer minor units.
-  const totalValueMinor = Math.round((quantityMm / MM_PER_METER) * pricePerMeterMinor);
+  // Total value = quantity × entered per-unit price, so per-yard prices never
+  // pass through the rounded per-meter conversion (e.g. 2000 yd × 220 = 440000).
+  const totalValueMinor = quantityValueMinor(quantityMm, unit, pricePerUnitMinor);
   if (!Number.isSafeInteger(totalValueMinor) || totalValueMinor <= 0) {
     throw new InventoryServiceError("Invalid total value.", "quantity");
   }
@@ -536,7 +537,7 @@ export async function getInventorySummary(tenantId: string): Promise<InventorySu
 
   const views: ClothStockView[] = cloths.map((cloth) => {
     const stockMm = stock.get(String(cloth._id)) ?? 0;
-    const valueMinor = Math.round((stockMm / MM_PER_METER) * cloth.pricePerMeterMinor);
+    const valueMinor = quantityValueMinor(stockMm, cloth.unit, pricePerUnitMinor(cloth.pricePerMeterMinor, cloth.unit));
     const threshold = cloth.lowStockThresholdMm ?? null;
     const low = threshold !== null && stockMm <= threshold;
     return { cloth, stockMm, valueMinor, low };

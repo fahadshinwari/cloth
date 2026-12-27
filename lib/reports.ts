@@ -21,7 +21,7 @@ import {
   type Currency,
 } from "./constants";
 import { formatMinorAmount, fromMinorUnits } from "./money";
-import { MM_PER_METER, MM_PER_YARD, formatMeters } from "./measure";
+import { MM_PER_METER, MM_PER_YARD, formatMeters, pricePerUnitMinor, quantityValueMinor } from "./measure";
 
 /**
  * Server-side reporting engine. Every function is tenant-scoped: the caller
@@ -82,6 +82,7 @@ interface ReportParty {
   phone?: string;
   category?: string;
   pricePerMeterMinor?: number;
+  unit?: string;
   currency?: string;
 }
 
@@ -580,6 +581,7 @@ export async function getInventoryReport(
     const row = rows.find((r) => r._id.clothId.toString() === clothId && r._id.currency === cloth.currency);
     const currentMm = stock.get(clothId) ?? 0;
     const price = cloth.pricePerMeterMinor ?? 0;
+    const unit = cloth.unit === "meter" ? "meter" : "yard";
     result.push({
       clothId,
       name: cloth.name,
@@ -591,7 +593,7 @@ export async function getInventoryReport(
       metersOut: row ? row.metersOutMm / MM_PER_METER : 0,
       currentMm,
       pricePerMeterMinor: price,
-      valueMinor: Math.round((currentMm / 1000) * price),
+      valueMinor: quantityValueMinor(currentMm, unit, pricePerUnitMinor(price, unit)),
       currency: (cloth.currency ?? "AFN") as Currency,
     });
   }

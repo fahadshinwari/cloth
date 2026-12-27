@@ -20,6 +20,23 @@ export function pricePerYardMinor(pricePerMeterMinor: number): number {
   return Math.round(pricePerMeterMinor * YARD_IN_METERS);
 }
 
+/** Per-unit price (minor units) for the given unit, derived from the canonical per-meter price. */
+export function pricePerUnitMinor(pricePerMeterMinor: number, unit: ClothUnit): number {
+  return unit === CLOTH_UNIT.YARD ? pricePerYardMinor(pricePerMeterMinor) : pricePerMeterMinor;
+}
+
+/**
+ * Total value (minor units) for a quantity in millimeters at a per-unit price.
+ * Computed from the entered unit price so no per-meter rounding drift occurs.
+ */
+export function quantityValueMinor(
+  quantityMm: number,
+  unit: ClothUnit,
+  pricePerUnitMinor: number,
+): number {
+  return Math.round((quantityMm * pricePerUnitMinor) / mmPerUnit(unit));
+}
+
 /** Millimeters in one of the given unit. */
 export function mmPerUnit(unit: ClothUnit): number {
   return unit === CLOTH_UNIT.YARD ? MM_PER_YARD : MM_PER_METER;
